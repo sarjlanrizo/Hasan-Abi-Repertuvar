@@ -41,7 +41,7 @@ flex-shrink:0;
 display:flex;
 gap:10px;
 justify-content:center;
-margin-bottom:20px;
+margin-bottom:15px;
 }
 
 .backup-btn{
@@ -58,6 +58,25 @@ transition:0.2s;
 .backup-btn:hover{
 background:#444;
 color:#fff;
+}
+
+/* Arama Kutusu Stili */
+.search-box{
+width:100%;
+padding:14px 18px;
+margin-bottom:15px;
+font-size:18px;
+background:#222;
+color:white;
+border:1px solid #444;
+border-radius:12px;
+box-sizing:border-box;
+outline:none;
+transition:border-color 0.2s;
+}
+
+.search-box:focus{
+border-color:#e5a93b;
 }
 
 .song{
@@ -203,7 +222,6 @@ color:white;
 <h1>
   <!-- Bağlama / Saz Vektör İkonu -->
   <svg class="baglama-icon" viewBox="0 0 64 64">
-    <!-- Sap ve Burguluk -->
     <rect x="29.5" y="4" width="5" height="34" rx="2.5" />
     <polygon points="28,4 36,4 35,0 29,0" />
     <circle cx="27" cy="6" r="1.5" />
@@ -212,9 +230,7 @@ color:white;
     <circle cx="37" cy="11" r="1.5" />
     <circle cx="27" cy="16" r="1.5" />
     <circle cx="37" cy="16" r="1.5" />
-    <!-- Tekne (Gövde) -->
     <path d="M22,34 C16,39 15,50 19,57 C23,63 41,63 45,57 C49,50 48,39 42,34 Z" />
-    <!-- Ses Kafesi / Eşik -->
     <ellipse cx="32" cy="46" rx="3.5" ry="3.5" fill="#111" />
     <rect x="28" y="55" width="8" height="2" rx="1" fill="#111" />
   </svg>
@@ -227,6 +243,9 @@ color:white;
   <button class="backup-btn" onclick="document.getElementById('importFile').click()">📂 Yedek Yükle</button>
   <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)">
 </div>
+
+<!-- Arama Çubuğu -->
+<input type="text" id="searchInput" class="search-box" placeholder="🔍 Eser adı ara..." oninput="render()">
 
 <div id="list"></div>
 
@@ -259,22 +278,42 @@ color:white;
 let songs = JSON.parse(localStorage.getItem("songs")) || [];
 let editIndex = null;
 
+// Türkçe karakter uyumlu alfabetik sıralama fonksiyonu
+function sortSongs(){
+  songs.sort((a, b) => (a.title || "").localeCompare(b.title || "", "tr", { sensitivity: "base" }));
+}
+
 function render(){
   let list = document.getElementById("list");
   list.innerHTML = "";
+
+  // Her render öncesi otomatik alfabetik sırala
+  sortSongs();
+
+  let query = (document.getElementById("searchInput")?.value || "").toLocaleLowerCase("tr").trim();
+
+  // Arama filtresi uygula
+  let filtered = songs.map((s, originalIndex) => ({ ...s, originalIndex }))
+                      .filter(s => (s.title || "").toLocaleLowerCase("tr").includes(query));
 
   if(songs.length === 0){
     list.innerHTML = "<p style='text-align:center;color:#666;margin-top:40px;'>Repertuvar henüz boş. '+' butonuyla eser ekleyebilirsin.</p>";
     return;
   }
 
-  songs.forEach((s, i) => {
+  if(filtered.length === 0){
+    list.innerHTML = "<p style='text-align:center;color:#666;margin-top:40px;'>Eşleşen eser bulunamadı.</p>";
+    return;
+  }
+
+  filtered.forEach(item => {
+    let i = item.originalIndex;
     let div = document.createElement("div");
     div.className = "song";
 
     let titleSpan = document.createElement("span");
     titleSpan.className = "song-title";
-    titleSpan.innerText = s.title;
+    titleSpan.innerText = item.title;
 
     let editBtn = document.createElement("button");
     editBtn.className = "edit-btn";
@@ -287,15 +326,17 @@ function render(){
     div.appendChild(titleSpan);
     div.appendChild(editBtn);
 
+    // Tıklama ile sarki.html'e gitme (orijinal sıralı indeksi ile)
     div.onclick = function(){
       location.href = "sarki.html?id=" + i;
     };
 
+    // Basılı tutarak silme
     let timer;
 
     div.onmousedown = function(){
       timer = setTimeout(() => {
-        if(confirm(s.title + " silinsin mi?")){
+        if(confirm(item.title + " silinsin mi?")){
           songs.splice(i, 1);
           localStorage.setItem("songs", JSON.stringify(songs));
           render();
@@ -309,7 +350,7 @@ function render(){
 
     div.ontouchstart = function(){
       timer = setTimeout(() => {
-        if(confirm(s.title + " silinsin mi?")){
+        if(confirm(item.title + " silinsin mi?")){
           songs.splice(i, 1);
           localStorage.setItem("songs", JSON.stringify(songs));
           render();
@@ -393,6 +434,7 @@ function saveSong(){
     songs.push({ title, lyrics });
   }
 
+  sortSongs();
   localStorage.setItem("songs", JSON.stringify(songs));
   closeAdd();
   render();
@@ -405,6 +447,7 @@ async function exportBackup() {
     return;
   }
 
+  sortSongs();
   const jsonStr = JSON.stringify(songs, null, 2);
   const fileName = "hasan_altun_repertuvar_" + new Date().toISOString().slice(0, 10) + ".json";
   const blob = new Blob([jsonStr], { type: "application/json" });
@@ -451,6 +494,7 @@ function importBackup(event){
       if(Array.isArray(importedSongs)){
         if(confirm("Mevcut listenin üzerine bu yedek yüklensin mi?")){
           songs = importedSongs;
+          sortSongs();
           localStorage.setItem("songs", JSON.stringify(songs));
           render();
           alert("Repertuvar başarıyla geri yüklendi!");
