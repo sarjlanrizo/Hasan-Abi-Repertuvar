@@ -60,7 +60,7 @@ background:#444;
 color:#fff;
 }
 
-/* Arama Kutusu Stili */
+/* Arama Çubuğu */
 .search-box{
 width:100%;
 padding:14px 18px;
@@ -107,8 +107,8 @@ white-space:nowrap;
 background:#333;
 border:1px solid #444;
 color:#bbb;
-font-size:16px;
-padding:8px 12px;
+font-size:15px;
+padding:6px 12px;
 border-radius:8px;
 cursor:pointer;
 margin-left:10px;
@@ -278,7 +278,7 @@ color:white;
 let songs = JSON.parse(localStorage.getItem("songs")) || [];
 let editIndex = null;
 
-// Türkçe karakter uyumlu alfabetik sıralama fonksiyonu
+// Alfabetik sıralama
 function sortSongs(){
   songs.sort((a, b) => (a.title || "").localeCompare(b.title || "", "tr", { sensitivity: "base" }));
 }
@@ -287,12 +287,10 @@ function render(){
   let list = document.getElementById("list");
   list.innerHTML = "";
 
-  // Her render öncesi otomatik alfabetik sırala
   sortSongs();
 
   let query = (document.getElementById("searchInput")?.value || "").toLocaleLowerCase("tr").trim();
 
-  // Arama filtresi uygula
   let filtered = songs.map((s, originalIndex) => ({ ...s, originalIndex }))
                       .filter(s => (s.title || "").toLocaleLowerCase("tr").includes(query));
 
@@ -311,10 +309,12 @@ function render(){
     let div = document.createElement("div");
     div.className = "song";
 
+    // Şarkı başlığı
     let titleSpan = document.createElement("span");
     titleSpan.className = "song-title";
     titleSpan.innerText = item.title;
 
+    // Düzenle butonu
     let editBtn = document.createElement("button");
     editBtn.className = "edit-btn";
     editBtn.innerText = "✏️ Düzenle";
@@ -326,12 +326,12 @@ function render(){
     div.appendChild(titleSpan);
     div.appendChild(editBtn);
 
-    // Tıklama ile sarki.html'e gitme (orijinal sıralı indeksi ile)
-    div.onclick = function(){
+    // Normal tıklama -> sarki.html sayfasına yönlendirme
+    div.addEventListener("click", function(){
       location.href = "sarki.html?id=" + i;
-    };
+    });
 
-    // Basılı tutarak silme
+    // Uzun basma ile silme kontrolü
     let timer;
 
     div.onmousedown = function(){
@@ -440,7 +440,7 @@ function saveSong(){
   render();
 }
 
-// 💾 iPhone & Safari Uyumlu Yedek İndirme (Paylaş / Dosyalara Kaydet)
+// 💾 iPhone & Safari Uyumlu Yedek İndirme
 async function exportBackup() {
   if (songs.length === 0) {
     alert("İndirilecek kayıtlı eser bulunamadı.");
@@ -482,7 +482,7 @@ async function exportBackup() {
   }, 1500);
 }
 
-// 📂 İndirilen Yedeği Geri Yükle (Import)
+// 📂 İndirilen Yedeği Geri Yükle
 function importBackup(event){
   const file = event.target.files[0];
   if(!file) return;
