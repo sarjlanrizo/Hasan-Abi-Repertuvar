@@ -133,16 +133,18 @@ background:#00c853;
 color:white;
 cursor:pointer;
 box-shadow:0 4px 10px rgba(0,0,0,0.5);
+z-index: 10;
 }
 
 .modal{
 display:none;
 position:fixed;
 inset:0;
-background:rgba(0,0,0,0.8);
+background:rgba(0,0,0,0.85);
 padding:20px;
 overflow-y:auto;
 box-sizing:border-box;
+z-index: 20;
 }
 
 .box{
@@ -152,6 +154,31 @@ border-radius:15px;
 margin:50px auto 20px auto;
 max-width:500px;
 box-sizing:border-box;
+}
+
+/* Şarkı Sözü Okuma Modalı */
+.view-box{
+background:#1a1a1a;
+padding:22px;
+border-radius:16px;
+margin:20px auto;
+max-width:600px;
+box-sizing:border-box;
+border:1px solid #333;
+}
+
+.lyrics-text{
+font-size:20px;
+line-height:1.7;
+white-space:pre-wrap;
+word-wrap:break-word;
+color:#e0e0e0;
+background:#222;
+padding:18px;
+border-radius:12px;
+margin:15px 0;
+max-height:60vh;
+overflow-y:auto;
 }
 
 input, textarea{
@@ -220,7 +247,7 @@ color:white;
 <body>
 
 <h1>
-  <!-- Bağlama / Saz Vektör İkonu -->
+  <!-- Bağlama Vektör İkonu -->
   <svg class="baglama-icon" viewBox="0 0 64 64">
     <rect x="29.5" y="4" width="5" height="34" rx="2.5" />
     <polygon points="28,4 36,4 35,0 29,0" />
@@ -237,7 +264,7 @@ color:white;
   <span>Hasan Altun Repertuvar</span>
 </h1>
 
-<!-- Yedekleme Araç Çubuğu -->
+<!-- Yedekleme Çubuğu -->
 <div class="backup-bar">
   <button class="backup-btn" onclick="exportBackup()">💾 Yedeği İndir (JSON)</button>
   <button class="backup-btn" onclick="document.getElementById('importFile').click()">📂 Yedek Yükle</button>
@@ -251,26 +278,28 @@ color:white;
 
 <button class="add" onclick="openAdd()">+</button>
 
+<!-- 1. EKLE / DÜZENLE MODALI -->
 <div class="modal" id="modal" onclick="closeModalOnBg(event)">
-
-<div class="box">
-
-<h2 id="modal-title">Yeni Eser</h2>
-
-<input id="title" placeholder="Eser / Sanatçı adı">
-
-<div class="btn-row">
-  <button type="button" class="btn-search" onclick="searchLyricsOnline()">🌐 Web'de Ara</button>
-  <button type="button" class="btn-paste" onclick="pasteFromClipboard()">📋 Yapıştır</button>
+  <div class="box">
+    <h2 id="modal-title">Yeni Eser</h2>
+    <input id="title" placeholder="Eser / Sanatçı adı">
+    <div class="btn-row">
+      <button type="button" class="btn-search" onclick="searchLyricsOnline()">🌐 Web'de Ara</button>
+      <button type="button" class="btn-paste" onclick="pasteFromClipboard()">📋 Yapıştır</button>
+    </div>
+    <textarea id="lyrics" placeholder="Sözler buraya gelecek..."></textarea>
+    <button class="save" onclick="saveSong()">Kaydet</button>
+    <button type="button" class="close" onclick="closeAdd()">Vazgeç</button>
+  </div>
 </div>
 
-<textarea id="lyrics" placeholder="Sözler buraya gelecek..."></textarea>
-
-<button class="save" onclick="saveSong()">Kaydet</button>
-<button type="button" class="close" onclick="closeAdd()">Vazgeç</button>
-
-</div>
-
+<!-- 2. ŞARKI SÖZÜ OKUMA PENCERESİ (YENİ) -->
+<div class="modal" id="viewModal" onclick="closeViewModalOnBg(event)">
+  <div class="view-box">
+    <h2 id="viewTitle" style="margin-top:0; color:#e5a93b; text-align:center;"></h2>
+    <div class="lyrics-text" id="viewLyrics"></div>
+    <button type="button" class="close" onclick="closeViewSong()">⬅ Geri Dön</button>
+  </div>
 </div>
 
 <script>
@@ -278,7 +307,6 @@ color:white;
 let songs = JSON.parse(localStorage.getItem("songs")) || [];
 let editIndex = null;
 
-// Alfabetik sıralama
 function sortSongs(){
   songs.sort((a, b) => (a.title || "").localeCompare(b.title || "", "tr", { sensitivity: "base" }));
 }
@@ -309,12 +337,10 @@ function render(){
     let div = document.createElement("div");
     div.className = "song";
 
-    // Şarkı başlığı
     let titleSpan = document.createElement("span");
     titleSpan.className = "song-title";
     titleSpan.innerText = item.title;
 
-    // Düzenle butonu
     let editBtn = document.createElement("button");
     editBtn.className = "edit-btn";
     editBtn.innerText = "✏️ Düzenle";
@@ -326,10 +352,10 @@ function render(){
     div.appendChild(titleSpan);
     div.appendChild(editBtn);
 
-    // Normal tıklama -> sarki.html sayfasına yönlendirme
-    div.addEventListener("click", function(){
-      location.href = "sarki.html?id=" + i;
-    });
+    // Tıklandığında sözleri modal içinde açar (Sayfa yönlendirmesi yok)
+    div.onclick = function(){
+      openViewSong(i);
+    };
 
     // Uzun basma ile silme kontrolü
     let timer;
@@ -364,6 +390,25 @@ function render(){
 
     list.appendChild(div);
   });
+}
+
+// Şarkı Sözü Okuma Penceresini Aç
+function openViewSong(index){
+  let song = songs[index];
+  if(!song) return;
+  document.getElementById("viewTitle").innerText = song.title;
+  document.getElementById("viewLyrics").innerText = song.lyrics || "(Bu esere ait söz eklenmemiş)";
+  document.getElementById("viewModal").style.display = "block";
+}
+
+function closeViewSong(){
+  document.getElementById("viewModal").style.display = "none";
+}
+
+function closeViewModalOnBg(e){
+  if(e.target.id === "viewModal"){
+    closeViewSong();
+  }
 }
 
 function openAdd(){
@@ -440,7 +485,7 @@ function saveSong(){
   render();
 }
 
-// 💾 iPhone & Safari Uyumlu Yedek İndirme
+// iPhone Safari Uyumlu Yedek İndirme
 async function exportBackup() {
   if (songs.length === 0) {
     alert("İndirilecek kayıtlı eser bulunamadı.");
@@ -482,7 +527,7 @@ async function exportBackup() {
   }, 1500);
 }
 
-// 📂 İndirilen Yedeği Geri Yükle
+// İndirilen Yedeği Geri Yükle
 function importBackup(event){
   const file = event.target.files[0];
   if(!file) return;
